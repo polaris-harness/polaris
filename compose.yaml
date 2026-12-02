@@ -78,7 +78,7 @@ services:
       - assets-control-postgres:/var/lib/postgresql/data
 
   assets-control-api:
-    image: ghcr.io/iqvo/iqvo-assets-control:${ASSETS_CONTROL_TAG:-v0.1.4}
+    image: ghcr.io/iqvo/iqvo-assets-control:${ASSETS_CONTROL_TAG:-v0.1.5}
     platform: linux/amd64
     environment:
       DATABASE_URL: postgres://iqvo:iqvo@assets-control-postgres:5432/iqvo_assets_control?sslmode=disable
@@ -100,14 +100,14 @@ services:
       retries: 30
 
   assets-control-mcp:
-    image: ghcr.io/iqvo/iqvo-assets-control:${ASSETS_CONTROL_TAG:-v0.1.4}
+    image: ghcr.io/iqvo/iqvo-assets-control:${ASSETS_CONTROL_TAG:-v0.1.5}
     platform: linux/amd64
     entrypoint: ["./mcp"]
     environment:
       DATABASE_URL: postgres://iqvo:iqvo@assets-control-postgres:5432/iqvo_assets_control?sslmode=disable
       MCP_ADDR: ":8090"
       # The server card's version: the release, without the "v".
-      MCP_SERVER_VERSION: ${ASSETS_CONTROL_MCP_VERSION:-0.1.4}
+      MCP_SERVER_VERSION: ${ASSETS_CONTROL_MCP_VERSION:-0.1.5}
     ports:
       - "127.0.0.1:${POLARIS_ASSETS_CONTROL_MCP_PORT:-8084}:8090"
     depends_on:
@@ -121,7 +121,7 @@ services:
       retries: 30
 
   assets-control-web:
-    image: ghcr.io/iqvo/iqvo-assets-control-web:${ASSETS_CONTROL_TAG:-v0.1.4}
+    image: ghcr.io/iqvo/iqvo-assets-control-web:${ASSETS_CONTROL_TAG:-v0.1.5}
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
       interval: 5s
