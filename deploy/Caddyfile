@@ -17,9 +17,34 @@
 #}
 
 # IQVO landing page: https://iqvo.cloud forwards to the warehouse landing-page
-# service (see compose.yaml). IQVO_DOMAIN needs DNS pointing at this host;
-# Caddy manages its certificate the same way.
+# service (see compose.yaml), except the iqvo-assets-control routes, which go
+# to its compose edge at the same prefixed paths the cluster's web gateway +
+# Kong serve. https://iqvo.cloud/assets is a short link redirecting to the
+# assets-control UI. IQVO_DOMAIN needs DNS pointing at this host; Caddy
+# manages its certificate the same way.
 {$IQVO_DOMAIN} {
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
-	reverse_proxy landing-page:8080
+
+	# iqvo-assets-control UI, behind its own one-origin nginx edge
+	# (assets-control-edge), at the cluster's canonical prefixed paths.
+	@assets-control-ui path /assets-control /assets-control/*
+	handle @assets-control-ui {
+		reverse_proxy assets-control-edge:8080
+	}
+
+	# iqvo-assets-control REST API, same edge (the nginx strips the prefix,
+	# standing in for Kong's stripPath).
+	@assets-control-api path /api/iqvo-assets-control /api/iqvo-assets-control/*
+	handle @assets-control-api {
+		reverse_proxy assets-control-edge:8080
+	}
+
+	# Short link: https://iqvo.cloud/assets -> the assets-control UI. Exact
+	# match only: the landing page serves its own static files under /assets/*.
+	redir /assets /assets-control/ 302
+
+	# Everything else is the landing page.
+	handle {
+		reverse_proxy landing-page:8080
+	}
 }
