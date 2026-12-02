@@ -45,6 +45,25 @@ everything to the control tower:
 | `https://<domain>/api/v1/*` | Polaris HTTP API |
 | `https://<domain>/openapi.yaml` | Live OpenAPI contract |
 
+## The IQVO domain
+
+The same edge also serves `IQVO_DOMAIN` (default `iqvo.cloud`; its DNS must
+point at the host the same way, and Caddy manages its certificate):
+
+| URL | Served by |
+| --- | --- |
+| `https://iqvo.cloud/` | IQVO landing page |
+| `https://iqvo.cloud/assets` | Redirect to the assets-control UI |
+| `https://iqvo.cloud/assets-control/*` | iqvo-assets-control UI |
+| `https://iqvo.cloud/api/iqvo-assets-control/*` | iqvo-assets-control REST API |
+
+The `/assets` redirect is an exact match: the landing page serves its own
+static files under `/assets/*`, and those keep going to the landing page. The
+two assets-control paths are the cluster's canonical web-gateway + Kong paths,
+proxied to the stack's own `assets-control-edge`, so the same URLs work here.
+The assets-control MCP server stays loopback-only
+(`POLARIS_ASSETS_CONTROL_MCP_PORT`).
+
 ## Private by default
 
 Every other published port binds to `127.0.0.1` on the host:
@@ -60,6 +79,10 @@ Every other published port binds to `127.0.0.1` on the host:
 - **API and control tower** (`POLARIS_HTTP_PORT`,
   `POLARIS_CONTROL_TOWER_PORT`) stay loopback-bound because the edge proxies
   to them over the internal network.
+- **iqvo-assets-control** (`POLARIS_ASSETS_CONTROL_PORT`,
+  `POLARIS_ASSETS_CONTROL_MCP_PORT`) is the same: loopback-bound locally, with
+  only its UI and REST API additionally reachable through the IQVO domain
+  routes on the edge. The MCP server has no public route.
 
 To use a managed PostgreSQL instead of the compose one, set
 `POLARIS_DATABASE_URL` with `sslmode=require`.
