@@ -46,6 +46,12 @@ Only the *host* side changes; container ports and service-to-service addresses a
 | `POLARIS_POSTGRES_PORT` | `5432` |
 | `POLARIS_HTTP_PORT` | `8080` |
 | `POLARIS_CONTROL_TOWER_PORT` | `3000` |
+| `POLARIS_LANDING_PAGE_PORT` | `8081` |
+| `POLARIS_ECOSYSTEM_PORT` | `8082` |
+| `POLARIS_ASSETS_CONTROL_PORT` | `8083` (UI at `/assets-control/`, REST at `/api/iqvo-assets-control/`) |
+| `POLARIS_ASSETS_CONTROL_MCP_PORT` | `8084` (MCP at `/mcp`) |
+
+The warehouse (IQVO) images are pinned to GitHub release tags and overridable with `LANDING_PAGE_TAG`, `ECOSYSTEM_TAG` and `ASSETS_CONTROL_TAG` (with `ASSETS_CONTROL_MCP_VERSION`, the bare version the MCP card reports). The iqvo-assets-control importer needs a GitHub token for its first import; pass it at start time only: `GITHUB_TOKEN=$(gh auth token) docker compose up -d`.
 
 ## Edge (Caddy)
 
