@@ -56,6 +56,7 @@ point at the host the same way, and Caddy manages its certificate):
 | `https://iqvo.cloud/assets` | Redirect to the assets-control UI |
 | `https://iqvo.cloud/assets-control/*` | iqvo-assets-control UI |
 | `https://iqvo.cloud/api/iqvo-assets-control/*` | iqvo-assets-control REST API |
+| `https://iqvo.cloud/api/a2a/iqvo-assets-control` | iqvo-assets-control A2A agent (the UI's Agent console) |
 
 The `/assets` redirect is an exact match: the landing page serves its own
 static files under `/assets/*`, and those keep going to the landing page. The
