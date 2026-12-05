@@ -52,15 +52,16 @@ services:
 
   ecosystem:
     # The ecosystem EventCatalog, published by the ecosystem repo's docker-publish on main/tags.
-    image: ghcr.io/iqvo/ecosystem:${ECOSYSTEM_TAG:-v0.1.8}
+    image: ghcr.io/iqvo/ecosystem:${ECOSYSTEM_TAG:-v0.1.9}
     platform: linux/amd64
     ports:
       - "127.0.0.1:${POLARIS_ECOSYSTEM_PORT:-8082}:8080"
 
-  # iqvo-assets-control: the fleet's design-time architecture registry (UI, REST, MCP). Mirrors the
+  # iqvo-assets-control: the fleet's design-time architecture registry (UI, REST, MCP, A2A). Mirrors the
   # app repo's own docker-compose.yml at the same release: its own Postgres, the api (migrations and
-  # the GitHub importer), the MCP server, the UI and a one-origin nginx edge standing in for the
-  # cluster's web gateway + Kong. UI: http://localhost:8083/assets-control/; MCP: localhost:8084/mcp.
+  # the GitHub importer), the MCP server, the A2A agent, the UI and a one-origin nginx edge standing in
+  # for the cluster's web gateway + Kong + Agent Router. UI: http://localhost:8083/assets-control/;
+  # MCP: localhost:8084/mcp; A2A (the UI's Agent console, app ADR 0014): /api/a2a/iqvo-assets-control.
   # The importer reads public IQVO repos; anonymous GitHub calls (60/h) are not enough for one import,
   # so pass a token at start time, never in .env: GITHUB_TOKEN=$(gh auth token) docker compose up -d
   assets-control-postgres:
@@ -78,7 +79,7 @@ services:
       - assets-control-postgres:/var/lib/postgresql/data
 
   assets-control-api:
-    image: ghcr.io/iqvo/iqvo-assets-control:${ASSETS_CONTROL_TAG:-v0.1.5}
+    image: ghcr.io/iqvo/iqvo-assets-control:${ASSETS_CONTROL_TAG:-v0.1.9}
     platform: linux/amd64
     environment:
       DATABASE_URL: postgres://iqvo:iqvo@assets-control-postgres:5432/iqvo_assets_control?sslmode=disable
@@ -100,14 +101,14 @@ services:
       retries: 30
 
   assets-control-mcp:
-    image: ghcr.io/iqvo/iqvo-assets-control:${ASSETS_CONTROL_TAG:-v0.1.5}
+    image: ghcr.io/iqvo/iqvo-assets-control:${ASSETS_CONTROL_TAG:-v0.1.9}
     platform: linux/amd64
     entrypoint: ["./mcp"]
     environment:
       DATABASE_URL: postgres://iqvo:iqvo@assets-control-postgres:5432/iqvo_assets_control?sslmode=disable
       MCP_ADDR: ":8090"
       # The server card's version: the release, without the "v".
-      MCP_SERVER_VERSION: ${ASSETS_CONTROL_MCP_VERSION:-0.1.5}
+      MCP_SERVER_VERSION: ${ASSETS_CONTROL_MCP_VERSION:-0.1.9}
     ports:
       - "127.0.0.1:${POLARIS_ASSETS_CONTROL_MCP_PORT:-8084}:8090"
     depends_on:
@@ -120,8 +121,31 @@ services:
       timeout: 3s
       retries: 30
 
+  assets-control-a2a:
+    image: ghcr.io/iqvo/iqvo-assets-control:${ASSETS_CONTROL_TAG:-v0.1.9}
+    platform: linux/amd64
+    entrypoint: ["./a2a"]
+    environment:
+      DATABASE_URL: postgres://iqvo:iqvo@assets-control-postgres:5432/iqvo_assets_control?sslmode=disable
+      MIGRATIONS_DATABASE_URL: postgres://iqvo:iqvo@assets-control-postgres:5432/iqvo_assets_control?sslmode=disable
+      A2A_ADDR: ":8093"
+      # The address the Agent Card advertises to other agents: the public edge on the VPS
+      # (IQVO_DOMAIN), the loopback edge locally.
+      A2A_AGENT_URL: ${ASSETS_CONTROL_A2A_URL:-http://localhost:8083/api/a2a/iqvo-assets-control}
+      # The card's version: the release, without the "v".
+      SERVICE_VERSION: ${ASSETS_CONTROL_A2A_VERSION:-0.1.9}
+    depends_on:
+      # The api owns the schema (it runs the migrations); the agent only reads.
+      assets-control-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8093/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
   assets-control-web:
-    image: ghcr.io/iqvo/iqvo-assets-control-web:${ASSETS_CONTROL_TAG:-v0.1.5}
+    image: ghcr.io/iqvo/iqvo-assets-control-web:${ASSETS_CONTROL_TAG:-v0.1.9}
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
       interval: 5s
@@ -136,6 +160,8 @@ services:
       - "127.0.0.1:${POLARIS_ASSETS_CONTROL_PORT:-8083}:8080"
     depends_on:
       assets-control-api:
+        condition: service_healthy
+      assets-control-a2a:
         condition: service_healthy
       assets-control-web:
         condition: service_healthy

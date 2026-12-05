@@ -68,7 +68,7 @@ To serve the stack on a public domain over TLS, point DNS at the host, add the `
 docker compose --profile edge up --build -d
 ```
 
-The same edge also serves the IQVO domain (`IQVO_DOMAIN`, default `iqvo.cloud`): the landing page at the root, `/assets` redirecting to the iqvo-assets-control UI, and the `/assets-control/` + `/api/iqvo-assets-control/` prefixes behind it.
+The same edge also serves the IQVO domain (`IQVO_DOMAIN`, default `iqvo.cloud`): the landing page at the root, `/assets` redirecting to the iqvo-assets-control UI, and the `/assets-control/` + `/api/iqvo-assets-control/` + `/api/a2a/` prefixes behind it.
 
 The [deployment guide](https://claudioed.github.io/polaris/docs/introduction/deployment) covers DNS, OAuth origins, secrets, and wiring producers and `polaris-mcp` to the domain.
 
