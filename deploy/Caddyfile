@@ -18,8 +18,8 @@
 
 # IQVO landing page: https://iqvo.cloud forwards to the warehouse landing-page
 # service (see compose.yaml), except the iqvo-assets-control routes, which go
-# to its compose edge at the same prefixed paths the cluster's web gateway +
-# Kong serve. https://iqvo.cloud/assets is a short link redirecting to the
+# to its compose edge at the same prefixed paths the cluster's web gateway,
+# Kong and Agent Router serve. https://iqvo.cloud/assets is a short link redirecting to the
 # assets-control UI. IQVO_DOMAIN needs DNS pointing at this host; Caddy
 # manages its certificate the same way.
 {$IQVO_DOMAIN} {
@@ -36,6 +36,14 @@
 	# standing in for Kong's stripPath).
 	@assets-control-api path /api/iqvo-assets-control /api/iqvo-assets-control/*
 	handle @assets-control-api {
+		reverse_proxy assets-control-edge:8080
+	}
+
+	# iqvo-assets-control A2A, same edge: the UI's Agent console talks A2A from the
+	# browser (app ADR 0014). The edge serves the registry's own agent and answers
+	# 404 for any other /api/a2a/<context> (those agents run only on the cluster).
+	@assets-control-a2a path /api/a2a /api/a2a/*
+	handle @assets-control-a2a {
 		reverse_proxy assets-control-edge:8080
 	}
 
