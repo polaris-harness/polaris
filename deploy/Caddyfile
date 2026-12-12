@@ -69,3 +69,9 @@
 {$IQVO_ALIAS_DOMAINS} {
 	import iqvo_site
 }
+
+# www hosts redirect to the apex (same host without "www."; the apexes are
+# two-label domains, so the apex is labels.1 + labels.0).
+{$IQVO_WWW_DOMAINS} {
+	redir https://{http.request.host.labels.1}.{http.request.host.labels.0}{uri} permanent
+}

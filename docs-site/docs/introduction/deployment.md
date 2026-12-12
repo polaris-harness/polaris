@@ -62,6 +62,8 @@ point at the host the same way, and Caddy manages its certificate):
 the same routes, on those hosts. Each needs DNS pointing at the host; Caddy
 obtains its certificate. The landing page's canonical URLs stay on `IQVO_DOMAIN`.
 
+The `www.` variants (`IQVO_WWW_DOMAINS`) redirect permanently to the apex.
+
 The `/assets` redirect is an exact match: the landing page serves its own
 static files under `/assets/*`, and those keep going to the landing page. The
 two assets-control paths are the cluster's canonical web-gateway + Kong paths,
