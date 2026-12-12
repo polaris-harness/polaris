@@ -22,7 +22,12 @@
 # Kong and Agent Router serve. https://iqvo.cloud/assets is a short link redirecting to the
 # assets-control UI. IQVO_DOMAIN needs DNS pointing at this host; Caddy
 # manages its certificate the same way.
-{$IQVO_DOMAIN} {
+#
+# The same site (every route below) is also served on IQVO_ALIAS_DOMAINS
+# (default iqvo.blog, iqvo.space): a comma-separated list of extra hosts, each
+# with DNS pointing here and its own Let's Encrypt certificate. The landing
+# image's canonical/og URLs stay https://iqvo.cloud.
+(iqvo_site) {
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 
 	# iqvo-assets-control UI, behind its own one-origin nginx edge
@@ -55,4 +60,18 @@
 	handle {
 		reverse_proxy landing-page:8080
 	}
+}
+
+{$IQVO_DOMAIN} {
+	import iqvo_site
+}
+
+{$IQVO_ALIAS_DOMAINS} {
+	import iqvo_site
+}
+
+# www hosts redirect to the apex (same host without "www."; the apexes are
+# two-label domains, so the apex is labels.1 + labels.0).
+{$IQVO_WWW_DOMAINS} {
+	redir https://{http.request.host.labels.1}.{http.request.host.labels.0}{uri} permanent
 }

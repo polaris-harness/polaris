@@ -182,6 +182,10 @@ services:
       # /assets (redirect) and the /assets-control/ + /api/iqvo-assets-control/
       # prefixes, which go to the assets-control edge.
       IQVO_DOMAIN: ${IQVO_DOMAIN:-iqvo.cloud}
+      # Extra hosts serving the same site (comma-separated); each needs DNS here.
+      IQVO_ALIAS_DOMAINS: ${IQVO_ALIAS_DOMAINS:-iqvo.blog, iqvo.space}
+      # www hosts that redirect (301) to their apex; each needs DNS here.
+      IQVO_WWW_DOMAINS: ${IQVO_WWW_DOMAINS:-www.iqvo.cloud, www.iqvo.blog, www.iqvo.space}
     ports:
       - "${POLARIS_EDGE_HTTP_PORT:-80}:80"
       - "${POLARIS_EDGE_HTTPS_PORT:-443}:443"
