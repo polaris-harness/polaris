@@ -58,6 +58,10 @@ point at the host the same way, and Caddy manages its certificate):
 | `https://iqvo.cloud/api/iqvo-assets-control/*` | iqvo-assets-control REST API |
 | `https://iqvo.cloud/api/a2a/iqvo-assets-control` | iqvo-assets-control A2A agent (the UI's Agent console) |
 
+`IQVO_ALIAS_DOMAINS` (default `iqvo.blog, iqvo.space`) serves the identical site, with
+the same routes, on those hosts. Each needs DNS pointing at the host; Caddy
+obtains its certificate. The landing page's canonical URLs stay on `IQVO_DOMAIN`.
+
 The `/assets` redirect is an exact match: the landing page serves its own
 static files under `/assets/*`, and those keep going to the landing page. The
 two assets-control paths are the cluster's canonical web-gateway + Kong paths,
