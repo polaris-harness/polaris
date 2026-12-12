@@ -61,6 +61,8 @@ Only active with `docker compose --profile edge up`; see [Deployment](deployment
 | --- | --- | --- |
 | `POLARIS_DOMAIN` | `polaris-harness.cloud` | Public domain Caddy serves with automatic TLS. DNS must point at the host. |
 | `IQVO_DOMAIN` | `iqvo.cloud` | Second public domain on the same edge: the landing page at the root, `/assets` redirecting to the assets-control UI, and the `/assets-control/` + `/api/iqvo-assets-control/` prefixes. DNS must point at the host. |
+| `IQVO_ALIAS_DOMAINS` | `iqvo.blog, iqvo.space` | Comma-separated extra hosts that serve the identical IQVO site (same routes as `IQVO_DOMAIN`). DNS must point at the host; Caddy gets a certificate for each. Canonical URLs stay `IQVO_DOMAIN`. |
+| `IQVO_WWW_DOMAINS` | `www.iqvo.cloud, www.iqvo.blog, www.iqvo.space` | Comma-separated `www.` hosts that redirect (301) to their apex (two-label domains). DNS must point at the host. |
 | `POLARIS_EDGE_HTTP_PORT` | `80` | Host port for HTTP (ACME challenges, redirect to HTTPS). |
 | `POLARIS_EDGE_HTTPS_PORT` | `443` | Host port for HTTPS. |
 
