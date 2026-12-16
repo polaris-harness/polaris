@@ -1,0 +1,2 @@
+# Google accounts allowed through the Pact Broker login (one per line).
+claudioed.oliveira@gmail.com
