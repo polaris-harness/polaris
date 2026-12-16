@@ -171,6 +171,75 @@ services:
       timeout: 3s
       retries: 20
 
+  # Pact Broker (open source, pact-foundation/pact-broker-docker) for consumer-driven contract testing,
+  # served at https://iqvo.cloud/pact (ADR 0002). Two ways in, both through the edge Caddy: browsers go
+  # through pact-oauth2-proxy (Google login, one allowed account) and reach the broker as its read-only
+  # user; the pact CLI and CI send HTTP basic auth straight to the broker (read-write or read-only user).
+  # Opt-in: docker compose --profile pact --profile edge up -d. Secrets default to empty so the rest of the
+  # stack still composes without them; the broker's entrypoint refuses to start while either password is
+  # empty (the broker alone would run with authentication off), and Postgres and oauth2-proxy refuse too.
+  pact-broker-postgres:
+    image: postgres:17-alpine
+    profiles: ["pact"]
+    environment:
+      POSTGRES_USER: pact
+      POSTGRES_PASSWORD: ${PACT_BROKER_DATABASE_PASSWORD:-}
+      POSTGRES_DB: pact
+    volumes:
+      - pact-broker-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pact -d pact"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  pact-broker:
+    image: pactfoundation/pact-broker:${PACT_BROKER_TAG:-3.2.0-pactbroker2.124.0}
+    profiles: ["pact"]
+    platform: linux/amd64
+    entrypoint:
+      - sh
+      - -c
+      - |
+        [ -n "$$PACT_BROKER_BASIC_AUTH_PASSWORD" ] && [ -n "$$PACT_BROKER_BASIC_AUTH_READ_ONLY_PASSWORD" ] || { echo "pact-broker: set PACT_BROKER_BASIC_AUTH_PASSWORD and PACT_BROKER_BASIC_AUTH_READ_ONLY_PASSWORD in .env" >&2; exit 1; }
+        exec sh ./entrypoint.sh "$$@"
+      - --
+    environment:
+      PACT_BROKER_DATABASE_URL: postgres://pact:${PACT_BROKER_DATABASE_PASSWORD:-}@pact-broker-postgres/pact
+      # The broker serves at its own root; the public path prefix is only in the links it writes, and the
+      # edge strips it before proxying.
+      PACT_BROKER_BASE_URL: ${PACT_BROKER_BASE_URL:-https://iqvo.cloud/pact}
+      PACT_BROKER_BASIC_AUTH_USERNAME: ${PACT_BROKER_BASIC_AUTH_USERNAME:-ci}
+      PACT_BROKER_BASIC_AUTH_PASSWORD: ${PACT_BROKER_BASIC_AUTH_PASSWORD:-}
+      PACT_BROKER_BASIC_AUTH_READ_ONLY_USERNAME: ${PACT_BROKER_BASIC_AUTH_READ_ONLY_USERNAME:-readonly}
+      PACT_BROKER_BASIC_AUTH_READ_ONLY_PASSWORD: ${PACT_BROKER_BASIC_AUTH_READ_ONLY_PASSWORD:-}
+    ports:
+      - "127.0.0.1:${POLARIS_PACT_BROKER_PORT:-9292}:9292"
+    depends_on:
+      pact-broker-postgres:
+        condition: service_healthy
+
+  # Google login in front of the broker's browser UI. The edge Caddy asks it (forward_auth) whether a
+  # request carries a valid session; only the accounts in deploy/pact-allowed-emails.txt pass.
+  # Register https://iqvo.cloud/oauth2/callback as an authorized redirect URI on the Google OAuth client.
+  pact-oauth2-proxy:
+    image: quay.io/oauth2-proxy/oauth2-proxy:${PACT_OAUTH2_PROXY_TAG:-v7.15.6}
+    profiles: ["pact"]
+    environment:
+      OAUTH2_PROXY_PROVIDER: google
+      OAUTH2_PROXY_CLIENT_ID: ${PACT_OAUTH2_CLIENT_ID:-}
+      OAUTH2_PROXY_CLIENT_SECRET: ${PACT_OAUTH2_CLIENT_SECRET:-}
+      OAUTH2_PROXY_COOKIE_SECRET: ${PACT_OAUTH2_COOKIE_SECRET:-}
+      OAUTH2_PROXY_AUTHENTICATED_EMAILS_FILE: /etc/oauth2-proxy/allowed-emails.txt
+      OAUTH2_PROXY_REDIRECT_URL: https://${IQVO_DOMAIN:-iqvo.cloud}/oauth2/callback
+      OAUTH2_PROXY_HTTP_ADDRESS: 0.0.0.0:4180
+      OAUTH2_PROXY_UPSTREAMS: static://202
+      OAUTH2_PROXY_REVERSE_PROXY: "true"
+      OAUTH2_PROXY_COOKIE_SECURE: "true"
+      OAUTH2_PROXY_SKIP_PROVIDER_BUTTON: "true"
+    volumes:
+      - ./deploy/pact-allowed-emails.txt:/etc/oauth2-proxy/allowed-emails.txt:ro
+
   # Public TLS edge; started only with --profile edge. See
   # docs-site/docs/introduction/deployment.md for the full domain setup.
   edge:
@@ -186,6 +255,9 @@ services:
       IQVO_ALIAS_DOMAINS: ${IQVO_ALIAS_DOMAINS:-iqvo.blog, iqvo.space}
       # www hosts that redirect (301) to their apex; each needs DNS here.
       IQVO_WWW_DOMAINS: ${IQVO_WWW_DOMAINS:-www.iqvo.cloud, www.iqvo.blog, www.iqvo.space}
+      # Base64 of "<read-only user>:<read-only password>": the edge adds it as the broker's basic auth for
+      # requests that passed the Google login. Empty = the broker answers 401 to browsers (fail closed).
+      PACT_BROKER_READONLY_BASIC_B64: ${PACT_BROKER_READONLY_BASIC_B64:-}
     ports:
       - "${POLARIS_EDGE_HTTP_PORT:-80}:80"
       - "${POLARIS_EDGE_HTTPS_PORT:-443}:443"
@@ -199,6 +271,7 @@ services:
       - assets-control-edge
 
 volumes:
+  pact-broker-postgres:
   polaris-postgres:
   assets-control-postgres:
   caddy-data:

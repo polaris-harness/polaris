@@ -63,6 +63,42 @@
 }
 
 {$IQVO_DOMAIN} {
+	# Pact Broker at /pact (ADR 0002), only on the primary domain: the Google OAuth redirect URI is one host.
+	# Routes are checked in this order, before the shared site:
+	#  1. /oauth2/* is the oauth2-proxy's own sign-in, callback and auth endpoints.
+	#  2. /pact* with an Authorization: Basic header (pact CLI, CI) goes straight to the broker, which checks
+	#     the credentials itself; a wrong or read-only login cannot write.
+	#  3. any other /pact* needs a Google session (forward_auth); a missing one is sent to sign in, a valid
+	#     one reaches the broker as its read-only user (the client's own header is replaced).
+	@oauth2 path /oauth2 /oauth2/*
+	handle @oauth2 {
+		reverse_proxy pact-oauth2-proxy:4180
+	}
+
+	@pact-machine {
+		path /pact /pact/*
+		header Authorization Basic*
+	}
+	handle @pact-machine {
+		uri strip_prefix /pact
+		reverse_proxy pact-broker:9292
+	}
+
+	@pact path /pact /pact/*
+	handle @pact {
+		forward_auth pact-oauth2-proxy:4180 {
+			uri /oauth2/auth
+			@unauthenticated status 401
+			handle_response @unauthenticated {
+				redir * /oauth2/sign_in?rd={http.request.orig_uri.path} 302
+			}
+		}
+		uri strip_prefix /pact
+		reverse_proxy pact-broker:9292 {
+			header_up Authorization "Basic {$PACT_BROKER_READONLY_BASIC_B64}"
+		}
+	}
+
 	import iqvo_site
 }
 
